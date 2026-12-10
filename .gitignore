@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+sample_data/
+*.xlsx
+*.csv
+!tests/*.csv
+.DS_Store

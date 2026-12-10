@@ -1,0 +1,50 @@
+# excel-workbook-automation
+
+> Zero-dependency Excel workbook automation in pure Python 3.11+ stdlib: real .xlsx read/write via zipfile+XML, CSV conversion, merge, split, pivot, template fill, validation, batch folder processing.
+
+## What it does
+
+- XLSX writer: multiple sheets, deduplicated shared strings, int/float/bool/empty cells, bold header, freeze top row, content-aware column widths (CJK double width, cap 50, explicit override), per-column number formats via custom numFmts (e.g. #,##0.00, 0.0%), date/datetime as Excel serials with date formats, sheet-name sanitization (invalid chars []:*?/\ replaced, 31-char limit, dedupe suffixes).
+- XLSX reader: workbook.xml + rels sheet mapping, sharedStrings incl. rich-text multi-<t> concatenation, inlineStr, cell types s/b/str/n/e, sheet selection by name or index, gaps become None, date-formatted serials returned as ISO strings ("2026-12-10" / "2026-12-10T08:30:00"), corrupt zip/XML/missing parts raise WorkbookError with a clear Chinese message.
+- CSV <-> XLSX: utf-8-sig tolerant reading; --coerce infers int/float/bool on CSV->XLSX; booleans written as TRUE/FALSE.
+- Merge: header union in first-seen order, missing columns None, optional dedupe by key columns (keep first; 1 and "1" are distinct keys).
+- Split: rows grouped by a column's value into sheets; None/"" go to a "(空)" sheet; first-seen order.
+- Pivot: multi-key group-by with sum/count/avg/min/max; numeric-string coercion (thousands commas and % handled); booleans/text skipped for sum/avg/min/max; count = non-empty count; no numeric values -> None; deterministic sorted output; headers like 销售额_sum.
+- Template fill: replace {{key}} placeholders in string cells from JSON file or --set k=v; reports replaced count, changed cells, missing keys; --strict fails on missing keys.
+- Validation: per-column type inference (integer/number/boolean/date/text/empty/mixed), missing counts, distinct counts, numeric min/max/mean, empty-row count, duplicate-key detection; text/Markdown/JSON rendering.
+- Batch: process every .xlsx/.csv in a folder (convert to CSV + validation summary.json); one bad file is recorded and does not abort the batch.
+
+## CLI
+
+python3 -m excel_workbook_automation <sample|convert|merge|split|pivot|fill|validate|batch>
+
+- sample --out-dir DIR: deterministic demo data (sales.xlsx with 销售明细 12 rows + 通知模板, sales.csv)
+- convert IN OUT [--sheet NAME|--sheet-index N] [--coerce]
+- merge OUT IN... [--dedupe col1,col2] [--coerce]
+- split IN OUT.xlsx --by COL
+- pivot IN OUT --keys a,b --values c,d --agg sum,count,avg
+- fill IN OUT (--data data.json | --set k=v ...) [--strict]
+- validate IN [--keys a,b] [--format text|markdown|json] [--out FILE]
+- batch FOLDER --out-dir DIR (exit 1 if any file failed, batch still completes)
+
+User errors print 错误：<message> to stderr and exit 2; no tracebacks for user errors.
+
+## Python API
+
+from excel_workbook_automation import Table, write_workbook, read_sheet, pivot, merge_tables, split_by_column, fill_template, validate_table, process_folder, convert_file
+
+Table(headers=[...], rows=[[...]], name="...", col_formats={2: "#,##0.00"}, col_widths={0: 20})
+
+## Tests and benchmarks (measured 2026-12-10)
+
+- 210 tests, all passing: PYTHONPATH=src python3 -m unittest discover -s tests -v
+- Randomized oracle tests with fixed seeds: pivot vs brute-force dict oracle, merge vs naive concatenation oracle, XLSX roundtrip on random tables (Chinese strings, floats, bools, empty cells, dates). Error-path tests for corrupt zip/XML, missing files, unknown columns/sheets, bad CLI args.
+- Benchmark (PYTHONPATH=src python3 benchmarks/bench.py): write 20,000 rows 1.313s; read 20,000 rows 1.298s; write+read 2.611s (7,659 rows/s); pivot 50,000 rows -> 20 groups 0.100s (500,534 rows/s); merge 10 files x 5,000 rows 0.085s (587,212 rows/s). Numbers vary with machine load.
+
+## Scope limits
+
+No formula evaluation (formula cells read as cached strings), no charts/images/macros/conditional formatting/merged-cell preservation, styles limited to bold header + number formats, no legacy .xls, dates read back as ISO strings (not date objects), whole tables loaded into memory.
+
+## License
+
+MIT. Repository: https://github.com/shaodi2026/excel-workbook-automation
